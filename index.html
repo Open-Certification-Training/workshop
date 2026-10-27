@@ -1,0 +1,263 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Question Authoring Tool</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1>Question Authoring Tool</h1>
+      <p>Create, review, and manage exam questions.</p>
+    </div>
+  </header>
+
+  <main class="app-container">
+    <section id="welcome-screen" class="welcome-screen">
+      <h2>Welcome</h2>
+      <p>
+        Open a local question repository to browse topics and manage
+        questions using the current question schema.
+      </p>
+      <button id="open-project-btn" type="button">Open Project Folder</button>
+      <p id="project-message" class="message" role="status"></p>
+    </section>
+
+    <section id="workspace" hidden>
+      <div class="workspace-header">
+        <div>
+          <h2 id="project-name">No project selected</h2>
+          <p id="project-path" class="muted"></p>
+        </div>
+        <button id="change-project-btn" type="button" class="secondary-button">
+          Change Project
+        </button>
+      </div>
+
+      <section id="changeset-panel" class="details-card changeset-panel">
+        <div class="changeset-header">
+          <div>
+            <h3>Changeset</h3>
+            <p class="muted">
+              Review your staged additions, edits, and removals before publishing.
+            </p>
+          </div>
+          <span id="changeset-count" class="status-badge">0 changes</span>
+        </div>
+        <div id="changeset-list">
+          <p id="changeset-empty" class="empty-state">
+            No changes staged. Add or edit a question to start a batch.
+          </p>
+        </div>
+        <p id="changeset-message" class="message" role="status"></p>
+      </section>
+
+      <div class="workspace-layout">
+        <aside class="question-library">
+          <div class="section-heading">
+            <h3>Question Library</h3>
+            <button id="new-question-btn" type="button">+ New Question</button>
+          </div>
+
+          <div class="filter-row">
+            <label for="question-search">Search questions</label>
+            <input id="question-search" type="search"
+              placeholder="Search by question, topic, or ID...">
+          </div>
+
+          <div class="filter-row">
+            <label for="status-filter">Status</label>
+            <select id="status-filter">
+              <option value="all">All statuses</option>
+              <option value="proposed">Proposed</option>
+              <option value="approved">Approved</option>
+              <option value="published">Published</option>
+              <option value="removed">Marked for removal</option>
+            </select>
+          </div>
+
+          <div class="filter-row">
+            <label for="topic-file-select">Domain</label>
+            <select id="topic-file-select">
+              <option value="">All domains</option>
+            </select>
+          </div>
+
+          <p id="question-count" class="muted">0 questions</p>
+          <div id="question-list" class="question-list">
+            <p class="empty-state">Open a project folder to view questions.</p>
+          </div>
+        </aside>
+
+        <section class="question-content">
+          <div id="question-details" hidden>
+            <div class="details-header">
+              <div>
+                <p id="detail-status" class="status-badge">Proposed</p>
+                <h2 id="detail-question-title">Question Details</h2>
+              </div>
+              <button id="edit-question-btn" type="button"
+                class="secondary-button">Edit Question</button>
+            </div>
+
+            <div class="details-card">
+              <h3>Question Information</h3>
+              <dl class="metadata-grid">
+                <div><dt>Question ID</dt><dd id="detail-question-id">—</dd></div>
+                <div><dt>Exam ID</dt><dd id="detail-exam-id">—</dd></div>
+                <div><dt>Domain ID</dt><dd id="detail-domain-id">—</dd></div>
+                <div><dt>Objective ID</dt><dd id="detail-objective-id">—</dd></div>
+                <div><dt>Topic</dt><dd id="detail-topic">—</dd></div>
+                <div><dt>Difficulty</dt><dd id="detail-difficulty">—</dd></div>
+              </dl>
+            </div>
+
+            <div class="details-card">
+              <h3>Question</h3>
+              <p id="detail-question-text"></p>
+            </div>
+
+            <div class="details-card">
+              <h3>Answer Options</h3>
+              <div id="detail-answer-options" class="answer-options"></div>
+            </div>
+
+            <div class="details-card">
+              <h3>Correct Answer(s)</h3>
+              <p id="detail-correct-answers"></p>
+            </div>
+
+            <div class="details-actions">
+              <button id="approve-question-btn" type="button">Approve Question</button>
+              <button id="save-question-btn" type="button"
+                class="secondary-button">Edit / Save Changes</button>
+              <button id="mark-removal-btn" type="button"
+                class="secondary-button">Mark for Removal</button>
+            </div>
+          </div>
+
+          <div id="details-placeholder" class="empty-state">
+            <h3>Select a question</h3>
+            <p>
+              Choose a question from the library to view its details,
+              answer options, and correct answers.
+            </p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="question-form-section" class="form-section" hidden>
+      <div class="form-header">
+        <div>
+          <h2 id="question-form-title">Create New Question</h2>
+          <p class="muted">
+            Complete the fields below using the current question schema.
+          </p>
+        </div>
+        <button id="cancel-question-btn" type="button"
+          class="secondary-button">Cancel</button>
+      </div>
+
+      <form id="question-form">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="question-id">Question ID</label>
+            <input id="question-id" name="questionId" type="text"
+              placeholder="N10-009-1.0-1.1-example" required>
+          </div>
+          <div class="form-field">
+            <label for="exam-id">Exam ID</label>
+            <input id="exam-id" name="examId" type="text"
+              value="N10-009" required>
+          </div>
+          <div class="form-field">
+            <label for="domain-id">Domain ID</label>
+            <input id="domain-id" name="domainId" type="text"
+              placeholder="1.0" required>
+          </div>
+          <div class="form-field">
+            <label for="objective-id">Objective ID</label>
+            <input id="objective-id" name="objectiveId" type="text"
+              placeholder="1.1" required>
+          </div>
+          <div class="form-field">
+            <label for="topic">Topic</label>
+            <input id="topic" name="topic" type="text"
+              placeholder="segmentation-and-zero-trust" required>
+          </div>
+          <div class="form-field">
+            <label for="difficulty">Difficulty</label>
+            <select id="difficulty" name="difficulty" required>
+              <option value="easy">Easy</option>
+              <option value="medium" selected>Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="question-text">Question Text</label>
+          <textarea id="question-text" name="questionText" rows="4"
+            placeholder="Enter the complete question..." required></textarea>
+        </div>
+
+        <fieldset class="answer-options-fieldset">
+          <legend>Answer Options</legend>
+          <p class="muted">Enter the text for each option. Select every correct answer.</p>
+
+          <div class="answer-input-row">
+            <label for="option-a-text">Option A</label>
+            <input id="option-a-text" name="optionA" type="text"
+              placeholder="Enter option A" required>
+            <label class="correct-checkbox" for="correct-a">
+              <input id="correct-a" name="correctAnswers" type="checkbox" value="a">
+              Correct
+            </label>
+          </div>
+          <div class="answer-input-row">
+            <label for="option-b-text">Option B</label>
+            <input id="option-b-text" name="optionB" type="text"
+              placeholder="Enter option B" required>
+            <label class="correct-checkbox" for="correct-b">
+              <input id="correct-b" name="correctAnswers" type="checkbox" value="b">
+              Correct
+            </label>
+          </div>
+          <div class="answer-input-row">
+            <label for="option-c-text">Option C</label>
+            <input id="option-c-text" name="optionC" type="text"
+              placeholder="Enter option C" required>
+            <label class="correct-checkbox" for="correct-c">
+              <input id="correct-c" name="correctAnswers" type="checkbox" value="c">
+              Correct
+            </label>
+          </div>
+          <div class="answer-input-row">
+            <label for="option-d-text">Option D</label>
+            <input id="option-d-text" name="optionD" type="text"
+              placeholder="Enter option D" required>
+            <label class="correct-checkbox" for="correct-d">
+              <input id="correct-d" name="correctAnswers" type="checkbox" value="d">
+              Correct
+            </label>
+          </div>
+        </fieldset>
+
+        <p id="form-message" class="message" role="status"></p>
+
+        <div class="form-actions">
+          <button id="save-draft-btn" type="submit">Save as Proposed Draft</button>
+          <button id="cancel-form-btn" type="button"
+            class="secondary-button">Cancel</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
