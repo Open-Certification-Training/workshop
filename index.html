@@ -73,7 +73,6 @@
             <select id="status-filter">
               <option value="all">All statuses</option>
               <option value="proposed">Proposed</option>
-              <option value="approved">Approved</option>
               <option value="published">Published</option>
               <option value="removed">Marked for removal</option>
             </select>
@@ -106,7 +105,6 @@
             <div class="details-card">
               <h3>Question Information</h3>
               <dl class="metadata-grid">
-                <div><dt>Question ID</dt><dd id="detail-question-id">—</dd></div>
                 <div><dt>Exam ID</dt><dd id="detail-exam-id">—</dd></div>
                 <div><dt>Domain ID</dt><dd id="detail-domain-id">—</dd></div>
                 <div><dt>Objective ID</dt><dd id="detail-objective-id">—</dd></div>
@@ -131,7 +129,6 @@
             </div>
 
             <div class="details-actions">
-              <button id="approve-question-btn" type="button">Approve Question</button>
               <button id="save-question-btn" type="button"
                 class="secondary-button">Edit / Save Changes</button>
               <button id="mark-removal-btn" type="button"
@@ -164,11 +161,6 @@
 
       <form id="question-form">
         <div class="form-grid">
-          <div class="form-field">
-            <label for="question-id">Question ID</label>
-            <input id="question-id" name="questionId" type="text"
-              placeholder="N10-009-1.0-1.1-example" required>
-          </div>
           <div class="form-field">
             <label for="exam-id">Exam ID</label>
             <input id="exam-id" name="examId" type="text"

@@ -349,11 +349,6 @@ textarea {
   color: var(--warning);
 }
 
-.status-badge.approved {
-  background: var(--success-bg);
-  color: var(--success);
-}
-
 .status-badge.published {
   background: #dbeafe;
   color: #1d4ed8;
@@ -698,7 +693,6 @@ textarea {
     font-weight: 600;
 }
 
-/* Approved status badge */
 .status-badge:where(:not(:empty)) {
     font-weight: 600;
 }
@@ -861,11 +855,6 @@ textarea {
   background-color: #b45309;
 }
 
-/* Approved — green */
-.status-badge[data-status="approved"] {
-  background-color: #15803d;
-}
-
 /* Published — blue */
 .status-badge[data-status="published"] {
   background-color: #1d4ed8;
@@ -874,11 +863,5 @@ textarea {
 /* Removed — red */
 .status-badge[data-status="removed"] {
   background-color: #b91c1c;
-}
-
-/* Approval changes in the changeset */
-.changeset-approved {
-  color: #15803d;
-  background-color: #dcfce7;
 }
 

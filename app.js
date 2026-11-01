@@ -26,7 +26,6 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("new-question-btn").addEventListener("click", startNewQuestion);
   document.getElementById("edit-question-btn").addEventListener("click", editSelectedQuestion);
   document.getElementById("save-question-btn").addEventListener("click", editSelectedQuestion);
-  document.getElementById("approve-question-btn").addEventListener("click", approveSelectedQuestion);
   document.getElementById("mark-removal-btn").addEventListener("click", markSelectedForRemoval);
 
   document.getElementById("question-form").addEventListener("submit", saveQuestion);
@@ -171,7 +170,7 @@ async function scanFolder(folder, parentPath) {
 /* ---------- Read supported question formats ---------- */
 
 function getQuestionsFromFile(data) {
-  if (data && !Array.isArray(data) && data.questionId && data.questionText) {
+  if (data && !Array.isArray(data) && data.questionText) {
     return [data];
   }
 
@@ -183,6 +182,16 @@ function getQuestionsFromFile(data) {
   }
 
   return [];
+}
+
+/* Repository files keep topic and difficulty inside a meta block; the app's
+   own form writes them at the top level. Read whichever is present. */
+function getQuestionTopic(question) {
+  return question.topic || (question.meta && question.meta.topic) || "";
+}
+
+function getQuestionDifficulty(question) {
+  return question.difficulty || (question.meta && question.meta.difficulty) || "";
 }
 
 /* ---------- Detect domain and objective ---------- */
@@ -253,8 +262,7 @@ function displayQuestions() {
 
     const searchableText = [
       questionText,
-      question.questionId || "",
-      question.topic || "",
+      getQuestionTopic(question),
       item.domain,
       item.objective
     ].join(" ").toLowerCase();
@@ -290,9 +298,9 @@ function displayQuestions() {
       const title = document.createElement("span");
       title.className = "question-item-title";
       title.textContent =
-        item.question.topic ||
-        item.question.questionId ||
+        getQuestionTopic(item.question) ||
         item.question.questionText ||
+        item.question.text ||
         "Untitled question";
         
         const status = document.createElement("span");
@@ -333,21 +341,19 @@ function showQuestion(item) {
     item.changeType === "removed" ? "Marked for removal" : item.status;
 
   document.getElementById("detail-question-title").textContent =
-    question.topic || question.questionId || "Question details";
+    getQuestionTopic(question) || "Question details";
 
-  document.getElementById("detail-question-id").textContent = question.questionId || "—";
   document.getElementById("detail-exam-id").textContent = question.examId || "—";
   document.getElementById("detail-domain-id").textContent = question.domainId || item.domain || "—";
   document.getElementById("detail-objective-id").textContent = question.objectiveId || item.objective || "—";
-  document.getElementById("detail-topic").textContent = question.topic || "—";
-  document.getElementById("detail-difficulty").textContent = question.difficulty || "—";
+  document.getElementById("detail-topic").textContent = getQuestionTopic(question) || "—";
+  document.getElementById("detail-difficulty").textContent = getQuestionDifficulty(question) || "—";
   document.getElementById("detail-question-text").textContent =
     question.questionText || question.text || "";
 
   displayAnswerOptions(question);
 
   const removalButton = document.getElementById("mark-removal-btn");
-  const approveButton = document.getElementById("approve-question-btn");
   const editButton = document.getElementById("edit-question-btn");
   const saveButton = document.getElementById("save-question-btn");
 
@@ -356,7 +362,6 @@ function showQuestion(item) {
     : "Mark for Removal";
 
   const isRemoved = item.changeType === "removed";
-  approveButton.disabled = isRemoved;
   editButton.disabled = isRemoved;
   saveButton.disabled = isRemoved;
 
@@ -366,6 +371,9 @@ function showQuestion(item) {
   displayQuestions();
 }
 
+/* Question files store options either as { id, text } objects or as plain
+   strings, with correctAnswers holding ids in the first case and answer text
+   in the second. Reduce both to { id, text } plus matching ids. */
 function normalizeOptions(question) {
   const rawOptions = question.answerOptions || question.options || [];
 
@@ -492,12 +500,11 @@ function editSelectedQuestion() {
 
   document.getElementById("question-form").reset();
   document.getElementById("question-form-title").textContent = "Edit Question";
-  document.getElementById("question-id").value = question.questionId || "";
   document.getElementById("exam-id").value = question.examId || "N10-009";
   document.getElementById("domain-id").value = question.domainId || "";
   document.getElementById("objective-id").value = question.objectiveId || "";
-  document.getElementById("topic").value = question.topic || "";
-  document.getElementById("difficulty").value = question.difficulty || "medium";
+  document.getElementById("topic").value = getQuestionTopic(question);
+  document.getElementById("difficulty").value = getQuestionDifficulty(question) || "medium";
   document.getElementById("question-text").value =
     question.questionText || question.text || "";
   document.getElementById("form-message").textContent = "";
@@ -538,7 +545,6 @@ function editSelectedQuestion() {
 
 function readQuestionForm() {
   const question = {
-    questionId: document.getElementById("question-id").value.trim(),
     examId: document.getElementById("exam-id").value.trim(),
     domainId: document.getElementById("domain-id").value.trim(),
     objectiveId: document.getElementById("objective-id").value.trim(),
@@ -561,7 +567,7 @@ function readQuestionForm() {
 }
 
 function validateQuestion(question) {
-  if (!question.questionId || !question.examId || !question.domainId ||
+  if (!question.examId || !question.domainId ||
       !question.objectiveId || !question.topic || !question.questionText) {
     return "Complete all required question fields.";
   }
@@ -574,13 +580,14 @@ function validateQuestion(question) {
     return "Select at least one correct answer.";
   }
 
+  const questionText = (question.questionText || "").trim();
   const duplicate = allQuestions.some(item =>
-    item.question.questionId === question.questionId &&
     item !== selectedQuestion &&
-    item.changeType !== "removed"
+    item.changeType !== "removed" &&
+    (item.question.questionText || item.question.text || "").trim() === questionText
   );
 
-  if (duplicate) return "That question ID already exists in this project.";
+  if (duplicate) return "That question already exists in this project.";
 
   return "";
 }
@@ -690,17 +697,17 @@ function renderChangeset() {
     type.textContent = {
         added: "Added",
         modified: "Modified",
-        approved: "Approved",
         removed: "Marked for removal"
     }[item.changeType] || item.changeType;
 
     const title = document.createElement("strong");
-    title.textContent = item.question.topic || item.question.questionId || "Untitled question";
+    title.textContent =
+        getQuestionTopic(item.question) ||
+        item.question.questionText ||
+        item.question.text ||
+        "Untitled question";
 
-    const id = document.createElement("small");
-    id.textContent = item.question.questionId || "";
-
-    info.append(type, title, id);
+    info.append(type, title);
 
     const undoButton = document.createElement("button");
     undoButton.type = "button";
@@ -730,7 +737,7 @@ function markSelectedForRemoval() {
   }
 
   const confirmed = window.confirm(
-    `Mark "${item.question.topic || item.question.questionId}" for removal in this batch? The repository file will not be changed.`
+    `Mark "${getQuestionTopic(item.question) || item.question.questionText}" for removal in this batch? The repository file will not be changed.`
   );
 
   if (!confirmed) return;
@@ -788,36 +795,6 @@ function undoChange(item) {
     showQuestion(selectedQuestion);
   }
 }
-
-/* ---------- Prototype approval ---------- */
-
-
-/* ---------- Prototype approval ---------- */
-
-function approveSelectedQuestion() {
-  if (!selectedQuestion || selectedQuestion.changeType === "removed") return;
-
-  const confirmed = window.confirm(
-    "Mark this question as approved in the current prototype? This does not publish it or update the repository JSON."
-  );
-
-  if (!confirmed) return;
-
-  const item = selectedQuestion;
-
-  item.status = "approved";
-
-  // Track approval in the changeset.
-  // Preserve added/modified changes if they already exist.
-  if (!item.changeType) {
-    item.changeType = "approved";
-  }
-
-  renderChangeset();
-  displayQuestions();
-  showQuestion(item);
-}
-
 
 /* ---------- Cancel form ---------- */
 
