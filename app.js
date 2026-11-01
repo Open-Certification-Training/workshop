@@ -766,6 +766,29 @@ function detectIndent(text) {
   return match ? match[1] : "  ";
 }
 
+/* New files follow the indentation the repository already uses. */
+function preferredIndent() {
+  const counts = new Map();
+
+  for (const file of questionFiles) {
+    if (!file.originalText) continue;
+    const indent = detectIndent(file.originalText);
+    counts.set(indent, (counts.get(indent) || 0) + 1);
+  }
+
+  let best = "  ";
+  let bestCount = 0;
+
+  for (const [indent, count] of counts) {
+    if (count > bestCount) {
+      best = indent;
+      bestCount = count;
+    }
+  }
+
+  return best;
+}
+
 function findAppendTarget(item) {
   const candidates = questionFiles.filter(file =>
     fileSupportsQuestionList(file) &&
@@ -814,6 +837,8 @@ async function uniqueFileName(folder, stem, reserved) {
   for (let attempt = 1; attempt < 100; attempt += 1) {
     const name = attempt === 1 ? `${stem}.json` : `${stem}${attempt}.json`;
     if (reserved.has(`${folder.path}/${name}`)) continue;
+    // A folder that does not exist yet cannot hold an existing file.
+    if (!folder.handle) return name;
     try {
       await folder.handle.getFileHandle(name);
     } catch (error) {
@@ -824,12 +849,109 @@ async function uniqueFileName(folder, stem, reserved) {
   throw new Error(`Could not find a free file name for "${stem}".`);
 }
 
-async function planNewFile(item, reserved) {
-  const folder = findObjectiveFolder(item.domain, item.objective);
-  if (!folder) {
-    return {
-      error: `No folder exists for domain ${item.domain} and objective ${item.objective}, so "${questionLabel(item)}" has nowhere to go. Create that objective folder first.`
+function toFolderSlug(text) {
+  const words = String(text || "").split(/[^A-Za-z0-9]+/).filter(Boolean);
+  return words.map(word => word.charAt(0).toUpperCase() + word.slice(1)).join("-");
+}
+
+function findDomainFolder(domain) {
+  return folderList
+    .filter(folder => {
+      if (!folder.path) return false;
+      const last = folder.path.split("/").pop();
+      return last === domain || last.startsWith(`${domain}-`);
+    })
+    .sort((a, b) => a.path.localeCompare(b.path))[0] || null;
+}
+
+function parentFolderOf(path) {
+  const parentPath = path.split("/").slice(0, -1).join("/");
+  return folderList.find(folder => folder.path === parentPath) || null;
+}
+
+function askFolderName(kind, id, suggestion) {
+  const answer = window.prompt(
+    `This question needs a new ${kind} folder for ${id}.\n\nEnter the folder name:`,
+    suggestion
+  );
+
+  if (answer === null) return null;
+
+  // Folder names become path segments, so strip characters that are not portable.
+  const name = answer.trim().replace(/[\\/:*?"<>|]/g, "-");
+  return name || null;
+}
+
+/* Works out which folders must exist for a question's domain and objective.
+   Folders are only created during the write itself, after permission is granted. */
+async function planFolders(item) {
+  const topicSlug = toFolderSlug(
+    getQuestionTopic(item.question) || item.question.questionText || ""
+  );
+
+  let domainFolder = findDomainFolder(item.domain);
+  // The folder the new folders are created inside; the domain folder when one
+  // already exists, otherwise whatever holds the sibling domain folders.
+  let baseFolder = domainFolder;
+  const names = [];
+
+  if (!domainFolder) {
+    const name = askFolderName("domain", item.domain, `${item.domain}-${topicSlug}`);
+    if (!name) {
+      return {
+        error: `Creating a folder for domain ${item.domain} was cancelled, so "${questionLabel(item)}" was not written.`
+      };
+    }
+
+    const sibling = folderList
+      .filter(folder => folder.path && /^\d+\.0(?:-|$)/.test(folder.path.split("/").pop()))
+      .sort((a, b) => a.path.localeCompare(b.path))[0];
+
+    const siblingParent = sibling ? parentFolderOf(sibling.path) : null;
+    baseFolder = siblingParent || { path: "", handle: projectFolder };
+    names.push(name);
+
+    domainFolder = {
+      path: baseFolder.path ? `${baseFolder.path}/${name}` : name,
+      handle: null
     };
+  }
+
+  const name = askFolderName("objective", item.objective, `${item.objective}-${topicSlug}`);
+  if (!name) {
+    return {
+      error: `Creating a folder for objective ${item.objective} was cancelled, so "${questionLabel(item)}" was not written.`
+    };
+  }
+
+  names.push(name);
+
+  const objectivePath = domainFolder.path
+    ? `${domainFolder.path}/${name}`
+    : name;
+
+  // Register the planned folder now so further questions in the same batch
+  // target it instead of prompting for it again.
+  const record = {
+    path: objectivePath,
+    name,
+    handle: null,
+    parent: baseFolder,
+    namesToCreate: names
+  };
+
+  folderList.push(record);
+
+  return { folder: record };
+}
+
+async function planNewFile(item, reserved) {
+  let folder = findObjectiveFolder(item.domain, item.objective);
+
+  if (!folder) {
+    const planned = await planFolders(item);
+    if (planned.error) return planned;
+    folder = planned.folder;
   }
 
   const stem = toFileStem(getQuestionTopic(item.question) || item.question.questionText || "");
@@ -843,6 +965,8 @@ async function planNewFile(item, reserved) {
       path,
       handle: null,
       folderHandle: folder.handle,
+      folderParent: folder.parent || null,
+      folderNames: folder.namesToCreate || null,
       originalData: null,
       originalText: "",
       questions: [],
@@ -938,7 +1062,9 @@ async function buildWritePlan(changes) {
     }
 
     const data = rebuildFileData(bucket.file, questions);
-    const indent = detectIndent(bucket.file.originalText);
+    const indent = bucket.file.isNew
+      ? preferredIndent()
+      : detectIndent(bucket.file.originalText);
 
     steps.push({
       bucket,
@@ -1080,8 +1206,25 @@ async function writeChanges() {
         continue;
       }
 
+      let folderHandle = file.folderHandle;
+
+      if (file.isNew && !folderHandle) {
+        folderHandle = file.folderParent ? file.folderParent.handle : projectFolder;
+        let path = file.folderParent ? file.folderParent.path : "";
+
+        for (const name of file.folderNames || []) {
+          folderHandle = await folderHandle.getDirectoryHandle(name, { create: true });
+          path = path ? `${path}/${name}` : name;
+          if (!folderList.some(folder => folder.path === path)) {
+            folderList.push({ path, name, handle: folderHandle });
+          }
+        }
+
+        file.folderHandle = folderHandle;
+      }
+
       const handle = file.isNew
-        ? await file.folderHandle.getFileHandle(file.name, { create: true })
+        ? await folderHandle.getFileHandle(file.name, { create: true })
         : file.handle;
 
       const writable = await handle.createWritable();
