@@ -366,6 +366,31 @@ function showQuestion(item) {
   displayQuestions();
 }
 
+function normalizeOptions(question) {
+  const rawOptions = question.answerOptions || question.options || [];
+
+  const options = rawOptions.map((option, index) => {
+    const fallbackId = String.fromCharCode(97 + index);
+    if (typeof option === "string") return { id: fallbackId, text: option };
+    return { id: option.id || fallbackId, text: option.text || "" };
+  });
+
+  const rawCorrect = question.correctAnswers ||
+    (question.correctAnswer ? [question.correctAnswer] : []);
+
+  const correctAnswers = rawCorrect.map(answer => {
+    const value = typeof answer === "string"
+      ? answer
+      : (answer && (answer.id || answer.text));
+    const match = options.find(option =>
+      option.id === value || option.text === value
+    );
+    return match ? match.id : value;
+  });
+
+  return { options, correctAnswers };
+}
+
 function displayAnswerOptions(question) {
   const container = document.getElementById("detail-answer-options");
   const correctContainer = document.getElementById("detail-correct-answers");
@@ -373,14 +398,21 @@ function displayAnswerOptions(question) {
   container.innerHTML = "";
   correctContainer.textContent = "";
 
-  const options = question.answerOptions || question.options || [];
-  const correctAnswers = question.correctAnswers ||
-    (question.correctAnswer ? [question.correctAnswer] : []);
+  const { options, correctAnswers } = normalizeOptions(question);
 
   for (const option of options) {
     const row = document.createElement("div");
     row.className = "answer-option";
-    row.textContent = `${option.id || ""}. ${option.text || ""}`;
+
+    const label = document.createElement("span");
+    label.className = "option-label";
+    label.textContent = option.id.toUpperCase();
+
+    const text = document.createElement("span");
+    text.className = "option-text";
+    text.textContent = option.text;
+
+    row.append(label, text);
 
     if (correctAnswers.includes(option.id)) row.classList.add("is-correct");
     container.appendChild(row);
@@ -456,9 +488,7 @@ function editSelectedQuestion() {
   previousSelectedQuestion = selectedQuestion;
 
   const question = selectedQuestion.question;
-  const options = question.answerOptions || question.options || [];
-  const correctAnswers = question.correctAnswers ||
-    (question.correctAnswer ? [question.correctAnswer] : []);
+  const { options, correctAnswers } = normalizeOptions(question);
 
   document.getElementById("question-form").reset();
   document.getElementById("question-form-title").textContent = "Edit Question";
