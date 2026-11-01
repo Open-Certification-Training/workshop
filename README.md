@@ -42,38 +42,7 @@ before the dash is treated as the ID.
 
 ## Supported question files
 
-Four shapes are accepted:
-
-| Shape | Example |
-| --- | --- |
-| Single question object | `{ "questionText": "…" }` |
-| Array of questions | `[ { … }, { … } ]` |
-| Object with `question` array | `{ "question": [ … ] }` |
-| Object with `questions` array | `{ "questions": [ … ] }` |
-
-Questions are read with these fields:
-
-```json
-{
-  "examId": "N10-009",
-  "domainId": "1.0",
-  "objectiveId": "1.1",
-  "topic": "OSI Reference Model",
-  "questionText": "Which layer handles…?",
-  "answerOptions": [
-    { "id": "a", "text": "Physical" },
-    { "id": "b", "text": "Data Link" }
-  ],
-  "correctAnswers": ["a"],
-  "difficulty": "easy"
-}
-```
-
-Answer options may also be plain strings, and correct answers may be given as answer
-text rather than IDs — both are normalized for display. `topic` and `difficulty` may
-instead live under a `meta` block, which is also read.
-
-Difficulty is one of `easy`, `medium`, or `hard`. Answer options are limited to four.
+The schema of question files is documented in https://github.com/Open-Certification-Training/template
 
 ## Workflow
 
@@ -85,45 +54,16 @@ Difficulty is one of `easy`, `medium`, or `hard`. Answer options are limited to 
 4. **Write Changes to Files.** The app asks for write permission, shows a summary of
    every file it will touch, and writes only after you confirm.
 
-Question IDs are not used or managed by the app.
-
 ### Where new questions go
 
-A newly added question is written to a file that can hold a list of questions, preferring
-one in the matching domain and objective that already contains the same topic.
+A new question is appended to a file in the same domain and objective that can hold a
+list of questions, preferring one with the same topic. If none can take it, the app
+creates a file named after the topic (`SubnetMaskPurpose.json`, or
+`SubnetMaskPurpose2.json` if that name is taken).
 
-If no existing file can take it — for example, when every file in that objective holds a
-single question — the app creates a new file there, named after the topic
-(`Subnet Mask Purpose` → `SubnetMaskPurpose.json`). If a file of that name already exists,
-a number is appended (`SubnetMaskPurpose2.json`).
+If the domain or objective folder does not exist yet, the app asks for its name —
+prefilled as `<id>-<topic>` — and creates the folders when it writes. New files use the
+indentation the repository already uses.
 
-### Where removed questions go
-
-Removing a question from a file that holds a list rewrites that file without it.
-
-If the question was the only one in a single-question file, the file has nothing left to
-hold, so it is **deleted from disk**. The confirmation dialog labels these entries
-`(delete file)` and warns that the deletion is permanent.
-
-## Limitations
-
-- **The objective folder must already exist.** The app will not invent folder names,
-  since they carry a descriptive suffix it cannot derive.
-- **Writes are all-or-nothing.** If any staged change cannot be resolved to a file, the
-  whole batch is refused and nothing is written.
-- **Deleting the last question in a file deletes the file.** This only applies to
-  single-question files; list files are rewritten with an empty array instead.
-- **Formatting is preserved, not enforced.** Existing indentation is detected and reused;
-  new files are written with two-space indentation and a trailing newline.
-- Changes live in browser memory only. Reloading the page discards them.
-
-## Project files
-
-| File | Purpose |
-| --- | --- |
-| `index.html` | Markup and layout |
-| `app.js` | All application logic |
-| `styles.css` | Styling |
-| `.claude/launch.json` | Dev server config for the Claude Code preview pane |
-
-`package.json`, `package-lock.json`, and `server.js` are not used by the app.
+Removing the only question in a single-question file deletes that file; the confirmation
+dialog marks it `(delete file)`.
