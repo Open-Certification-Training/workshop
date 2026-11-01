@@ -2,7 +2,9 @@
 /* ========================================
    Question Authoring Tool
    Batch changes are staged in browser memory.
-   Repository JSON files are not modified.
+   The repository is only written when the
+   changeset's "Write Changes to Files" action
+   is confirmed.
 ======================================== */
 
 let projectFolder = null;
@@ -27,6 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("edit-question-btn").addEventListener("click", editSelectedQuestion);
   document.getElementById("save-question-btn").addEventListener("click", editSelectedQuestion);
   document.getElementById("mark-removal-btn").addEventListener("click", markSelectedForRemoval);
+  document.getElementById("apply-changeset-btn").addEventListener("click", writeChanges);
 
   document.getElementById("question-form").addEventListener("submit", saveQuestion);
   document.getElementById("cancel-question-btn").addEventListener("click", cancelQuestionForm);
@@ -134,7 +137,8 @@ async function scanFolder(folder, parentPath) {
 
     try {
       const file = await entry.getFile();
-      const data = JSON.parse(await file.text());
+      const text = await file.text();
+      const data = JSON.parse(text);
       const questions = getQuestionsFromFile(data);
 
       if (!questions.length) continue;
@@ -144,6 +148,7 @@ async function scanFolder(folder, parentPath) {
         path,
         handle: entry,
         originalData: data,
+        originalText: text,
         questions
       };
 
@@ -155,7 +160,7 @@ async function scanFolder(folder, parentPath) {
           originalQuestion: structuredClone(question),
           file: questionFile,
           index,
-          status: "proposed",
+          status: "active",
           changeType: null,
           domain: findDomain(path, question),
           objective: findObjective(path, question)
@@ -211,6 +216,10 @@ function findObjective(path, question) {
   if (question.objectiveId) return question.objectiveId;
 
   for (const part of path.split("/")) {
+    // Domain folders (5.0-...) also look numeric; skip them so the objective
+    // folder underneath is the one that matches.
+    if (/^\d+\.0(?:-|$)/.test(part)) continue;
+
     const match = part.match(/^(\d+\.\d+)(?:-|$)/);
     if (match) return match[1];
   }
@@ -303,17 +312,16 @@ function displayQuestions() {
         item.question.text ||
         "Untitled question";
         
+      button.append(title);
+
+      if (item.changeType === "removed") {
         const status = document.createElement("span");
         status.className = "status-badge";
-        
-        const statusText = item.changeType === "removed"
-            ? "removed"
-            : item.status;
-        
-        status.textContent = statusText;
-        status.dataset.status = statusText.toLowerCase();
+        status.textContent = "removed";
+        status.dataset.status = "removed";
+        button.append(status);
+      }
 
-      button.append(title, status);
       button.addEventListener("click", () => showQuestion(item));
       list.appendChild(button);
       visibleCount++;
@@ -337,8 +345,11 @@ function showQuestion(item) {
   selectedQuestion = item;
   const question = item.question;
 
-  document.getElementById("detail-status").textContent =
-    item.changeType === "removed" ? "Marked for removal" : item.status;
+  const statusBadge = document.getElementById("detail-status");
+  const removed = item.changeType === "removed";
+  statusBadge.hidden = !removed;
+  statusBadge.textContent = removed ? "Marked for removal" : "";
+  statusBadge.dataset.status = removed ? "removed" : "";
 
   document.getElementById("detail-question-title").textContent =
     getQuestionTopic(question) || "Question details";
@@ -617,7 +628,7 @@ function saveQuestion(event) {
         : "modified";
     }
 
-    item.status = "proposed";
+    item.status = "active";
     selectedQuestion = item;
   } else {
     const item = {
@@ -625,7 +636,7 @@ function saveQuestion(event) {
       originalQuestion: null,
       file: null,
       index: -1,
-      status: "proposed",
+      status: "active",
       changeType: "added",
       domain: question.domainId || "Unknown",
       objective: question.objectiveId || "Other"
@@ -652,10 +663,10 @@ function saveQuestion(event) {
   document.getElementById("question-details").hidden = true;
   document.getElementById("details-placeholder").hidden = false;
 
-  // Confirm the draft was staged
-  showMessage( "changeset-message",
-    "Question saved as a proposed draft. Your repository JSON files have not been modified."
-    );
+  // Confirm the change was staged
+  showMessage("changeset-message",
+    "Question added to the changeset. Your repository files have not been written yet."
+  );
 }
 
 function questionsEqual(first, second) {
@@ -668,13 +679,23 @@ function getChangeset() {
   return allQuestions.filter(item => item.changeType);
 }
 
+function questionLabel(item) {
+  return getQuestionTopic(item.question) ||
+    item.question.questionText ||
+    item.question.text ||
+    "Untitled question";
+}
+
 function renderChangeset() {
   const list = document.getElementById("changeset-list");
   const count = document.getElementById("changeset-count");
+  const applyButton = document.getElementById("apply-changeset-btn");
   const changes = getChangeset();
 
   list.innerHTML = "";
   count.textContent = `${changes.length} ${changes.length === 1 ? "change" : "changes"}`;
+  applyButton.disabled = !changes.length;
+  showMessage("changeset-message", "");
 
   if (!changes.length) {
     const empty = document.createElement("p");
@@ -701,11 +722,7 @@ function renderChangeset() {
     }[item.changeType] || item.changeType;
 
     const title = document.createElement("strong");
-    title.textContent =
-        getQuestionTopic(item.question) ||
-        item.question.questionText ||
-        item.question.text ||
-        "Untitled question";
+    title.textContent = questionLabel(item);
 
     info.append(type, title);
 
@@ -718,6 +735,372 @@ function renderChangeset() {
     row.append(info, undoButton);
     list.appendChild(row);
   }
+}
+
+/* ---------- Write staged changes back to the repository ---------- */
+
+function rebuildFileData(file, questions) {
+  const data = file.originalData;
+
+  if (!data) return questions.length === 1 ? questions[0] : questions;
+  if (Array.isArray(data)) return questions;
+  if (Array.isArray(data.question)) return { ...data, question: questions };
+  if (Array.isArray(data.questions)) return { ...data, questions: questions };
+
+  // A file holding a single question object cannot carry a list.
+  return questions.length === 1 ? questions[0] : data;
+}
+
+function fileSupportsQuestionList(file) {
+  const data = file.originalData;
+  if (!data) return false;
+  return Array.isArray(data) ||
+    Array.isArray(data.question) ||
+    Array.isArray(data.questions);
+}
+
+function detectIndent(text) {
+  // Files are rooted at either an object or an array; both put the indent on
+  // the second line.
+  const match = String(text || "").match(/^[\[{]\s*\n([ \t]+)/);
+  return match ? match[1] : "  ";
+}
+
+function findAppendTarget(item) {
+  const candidates = questionFiles.filter(file =>
+    fileSupportsQuestionList(file) &&
+    findDomain(file.path, {}) === item.domain &&
+    findObjective(file.path, {}) === item.objective
+  );
+
+  if (!candidates.length) return null;
+
+  // Prefer a file that already holds this topic, then fall back to a stable path order.
+  const topic = getQuestionTopic(item.question);
+  const sameTopic = candidates.find(file =>
+    file.questions.some(question => getQuestionTopic(question) === topic)
+  );
+
+  if (sameTopic) return sameTopic;
+
+  return candidates.sort((a, b) => a.path.localeCompare(b.path))[0];
+}
+
+/* Repository files hold one question each and are named after the topic, so a
+   question with no file to join gets a new file in its objective folder. */
+function toFileStem(text) {
+  const words = String(text || "").split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (!words.length) return "Question";
+  return words
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("");
+}
+
+function findObjectiveFolder(domain, objective) {
+  const matches = folderList.filter(folder => {
+    const parts = folder.path ? folder.path.split("/") : [];
+    if (!parts.length) return false;
+    const domainMatch = parts.some(part => part === domain || part.startsWith(`${domain}-`));
+    const last = parts[parts.length - 1];
+    const objectiveMatch = last === objective || last.startsWith(`${objective}-`);
+    return domainMatch && objectiveMatch;
+  });
+
+  if (!matches.length) return null;
+  return matches.sort((a, b) => a.path.localeCompare(b.path))[0];
+}
+
+async function uniqueFileName(folder, stem, reserved) {
+  for (let attempt = 1; attempt < 100; attempt += 1) {
+    const name = attempt === 1 ? `${stem}.json` : `${stem}${attempt}.json`;
+    if (reserved.has(`${folder.path}/${name}`)) continue;
+    try {
+      await folder.handle.getFileHandle(name);
+    } catch (error) {
+      if (error.name === "NotFoundError") return name;
+      throw error;
+    }
+  }
+  throw new Error(`Could not find a free file name for "${stem}".`);
+}
+
+async function planNewFile(item, reserved) {
+  const folder = findObjectiveFolder(item.domain, item.objective);
+  if (!folder) {
+    return {
+      error: `No folder exists for domain ${item.domain} and objective ${item.objective}, so "${questionLabel(item)}" has nowhere to go. Create that objective folder first.`
+    };
+  }
+
+  const stem = toFileStem(getQuestionTopic(item.question) || item.question.questionText || "");
+  const fileName = await uniqueFileName(folder, stem, reserved);
+  const path = `${folder.path}/${fileName}`;
+  reserved.add(path);
+
+  return {
+    file: {
+      name: fileName,
+      path,
+      handle: null,
+      folderHandle: folder.handle,
+      originalData: null,
+      originalText: "",
+      questions: [],
+      isNew: true
+    }
+  };
+}
+
+async function buildWritePlan(changes) {
+  const buckets = new Map();
+  const errors = [];
+  const reservedNames = new Set();
+
+  const bucketFor = file => {
+    if (!buckets.has(file)) {
+      buckets.set(file, { file, removed: new Set(), replaced: new Map(), added: [] });
+    }
+    return buckets.get(file);
+  };
+
+  for (const item of changes) {
+    if (item.changeType === "added") {
+      const target = findAppendTarget(item);
+      if (target) {
+        bucketFor(target).added.push(item);
+        continue;
+      }
+
+      const created = await planNewFile(item, reservedNames);
+      if (created.error) {
+        errors.push(created.error);
+        continue;
+      }
+
+      bucketFor(created.file).added.push(item);
+      continue;
+    }
+
+    if (!item.file) {
+      errors.push(`"${questionLabel(item)}" is not linked to a repository file.`);
+      continue;
+    }
+
+    const bucket = bucketFor(item.file);
+    if (item.changeType === "removed") bucket.removed.add(item.index);
+    if (item.changeType === "modified") bucket.replaced.set(item.index, item);
+  }
+
+  const steps = [];
+
+  for (const bucket of buckets.values()) {
+    const questions = [];
+    const indexMap = new Map();
+    const addedPositions = new Map();
+
+    bucket.file.questions.forEach((question, index) => {
+      if (bucket.removed.has(index)) return;
+      const item = bucket.replaced.get(index);
+      indexMap.set(index, questions.length);
+      questions.push(item ? item.question : question);
+    });
+
+    for (const item of bucket.added) {
+      addedPositions.set(item, questions.length);
+      questions.push(item.question);
+    }
+
+    if (!fileSupportsQuestionList(bucket.file) && questions.length === 0) {
+      // The file held one question and it is being removed, so the file itself
+      // has nothing left to store.
+      const parentPath = bucket.file.path.split("/").slice(0, -1).join("/");
+      const parent = folderList.find(folder => folder.path === parentPath);
+
+      if (!parent) {
+        errors.push(`Could not find the folder holding "${bucket.file.path}".`);
+        continue;
+      }
+
+      steps.push({
+        bucket,
+        questions,
+        indexMap,
+        addedPositions,
+        folder: parent.handle,
+        delete: true
+      });
+      continue;
+    }
+
+    if (!fileSupportsQuestionList(bucket.file) && questions.length !== 1) {
+      errors.push(`"${bucket.file.path}" holds a single question and cannot store a list.`);
+      continue;
+    }
+
+    const data = rebuildFileData(bucket.file, questions);
+    const indent = detectIndent(bucket.file.originalText);
+
+    steps.push({
+      bucket,
+      questions,
+      indexMap,
+      addedPositions,
+      data,
+      text: `${JSON.stringify(data, null, indent)}\n`
+    });
+  }
+
+  return { steps, errors };
+}
+
+function applyWriteResults(steps) {
+  const removedItems = [];
+
+  for (const step of steps) {
+    const { bucket, questions, indexMap, addedPositions, data, text } = step;
+
+    for (const item of allQuestions) {
+      if (item.file === bucket.file && bucket.removed.has(item.index)) {
+        removedItems.push(item);
+      }
+    }
+
+    if (step.delete) {
+      questionFiles = questionFiles.filter(file => file !== bucket.file);
+      continue;
+    }
+
+    bucket.file.questions = questions;
+    bucket.file.originalData = data;
+    bucket.file.originalText = text;
+
+    if (bucket.file.isNew) {
+      delete bucket.file.isNew;
+      delete bucket.file.folderHandle;
+      questionFiles.push(bucket.file);
+    }
+
+    for (const item of allQuestions) {
+      if (item.file !== bucket.file || bucket.removed.has(item.index)) continue;
+
+      if (indexMap.has(item.index)) item.index = indexMap.get(item.index);
+
+      if (item.changeType === "modified") {
+        item.originalQuestion = structuredClone(item.question);
+        item.changeType = null;
+      }
+    }
+
+    for (const [item, newIndex] of addedPositions) {
+      item.file = bucket.file;
+      item.index = newIndex;
+      item.originalQuestion = structuredClone(item.question);
+      item.changeType = null;
+    }
+  }
+
+  allQuestions = allQuestions.filter(item => !removedItems.includes(item));
+
+  if (selectedQuestion && !allQuestions.includes(selectedQuestion)) {
+    selectedQuestion = null;
+    hideSection("question-details");
+    showSection("details-placeholder");
+  }
+
+  fillDomainDropdown();
+  displayQuestions();
+  renderChangeset();
+
+  if (selectedQuestion && allQuestions.includes(selectedQuestion)) {
+    showQuestion(selectedQuestion);
+  }
+}
+
+async function writeChanges() {
+  const changes = getChangeset();
+  if (!changes.length) return;
+
+  if (!projectFolder) {
+    showMessage("changeset-message", "Open a project folder first.");
+    return;
+  }
+
+  const { steps, errors } = await buildWritePlan(changes);
+
+  if (errors.length) {
+    showMessage("changeset-message", errors[0]);
+    return;
+  }
+
+  try {
+    if (typeof projectFolder.requestPermission === "function") {
+      const permission = await projectFolder.requestPermission({ mode: "readwrite" });
+      if (permission !== "granted") {
+        showMessage("changeset-message", "Write access to the folder was not granted.");
+        return;
+      }
+    }
+  } catch (error) {
+    showMessage("changeset-message", "This browser could not grant write access to the folder.");
+    return;
+  }
+
+  const summary = steps.map(({ bucket, delete: isDelete }) => {
+    if (isDelete) return `${bucket.file.path} (delete file)`;
+    if (bucket.file.isNew) return `${bucket.file.path} (new file)`;
+    const parts = [];
+    if (bucket.replaced.size) parts.push(`${bucket.replaced.size} edited`);
+    if (bucket.added.length) parts.push(`${bucket.added.length} added`);
+    if (bucket.removed.size) parts.push(`${bucket.removed.size} removed`);
+    return `${bucket.file.path} (${parts.join(", ")})`;
+  }).join("\n");
+
+  const newCount = steps.filter(({ bucket }) => bucket.file.isNew).length;
+  const deleteCount = steps.filter(step => step.delete).length;
+  const counts = [];
+  if (newCount) counts.push(`${newCount} new`);
+  if (deleteCount) counts.push(`${deleteCount} deleted`);
+  const countNote = counts.length ? ` (${counts.join(", ")})` : "";
+  const deleteWarning = deleteCount
+    ? "\nDeleted files are removed from disk permanently."
+    : "";
+
+  const confirmed = window.confirm(
+    `Update ${steps.length} file${steps.length === 1 ? "" : "s"}${countNote} in the repository?${deleteWarning}\n\n${summary}`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    for (const step of steps) {
+      const file = step.bucket.file;
+
+      if (step.delete) {
+        await step.folder.removeEntry(file.name);
+        continue;
+      }
+
+      const handle = file.isNew
+        ? await file.folderHandle.getFileHandle(file.name, { create: true })
+        : file.handle;
+
+      const writable = await handle.createWritable();
+      await writable.write(step.text);
+      await writable.close();
+
+      if (file.isNew) file.handle = handle;
+    }
+  } catch (error) {
+    console.error("Could not write changes:", error);
+    showMessage("changeset-message", `Could not write to the folder: ${error.message}`);
+    return;
+  }
+
+  applyWriteResults(steps);
+  showMessage(
+    "changeset-message",
+    `Updated ${steps.length} file${steps.length === 1 ? "" : "s"} in the repository.`
+  );
 }
 
 /* ---------- Mark a question for removal ---------- */
@@ -737,7 +1120,7 @@ function markSelectedForRemoval() {
   }
 
   const confirmed = window.confirm(
-    `Mark "${getQuestionTopic(item.question) || item.question.questionText}" for removal in this batch? The repository file will not be changed.`
+    `Mark "${questionLabel(item)}" for removal in this batch? It will be removed from the repository file when you write the changeset.`
   );
 
   if (!confirmed) return;
@@ -778,13 +1161,13 @@ function undoChange(item) {
     }
   } else if (item.changeType === "removed") {
     item.changeType = null;
-    item.status = "proposed";
+    item.status = "active";
   } else if (item.changeType === "modified") {
     item.question = structuredClone(item.originalQuestion);
     item.domain = findDomain(item.file.path, item.question);
     item.objective = findObjective(item.file.path, item.question);
     item.changeType = null;
-    item.status = "proposed";
+    item.status = "active";
   }
 
   renderChangeset();

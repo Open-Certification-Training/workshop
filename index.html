@@ -42,10 +42,15 @@
           <div>
             <h3>Changeset</h3>
             <p class="muted">
-              Review your staged additions, edits, and removals before publishing.
+              Review your staged additions, edits, and removals before writing them to the repository.
             </p>
           </div>
-          <span id="changeset-count" class="status-badge">0 changes</span>
+          <div class="changeset-actions">
+            <span id="changeset-count" class="status-badge">0 changes</span>
+            <button id="apply-changeset-btn" type="button" disabled>
+              Write Changes to Files
+            </button>
+          </div>
         </div>
         <div id="changeset-list">
           <p id="changeset-empty" class="empty-state">
@@ -65,15 +70,13 @@
           <div class="filter-row">
             <label for="question-search">Search questions</label>
             <input id="question-search" type="search"
-              placeholder="Search by question, topic, or ID...">
+              placeholder="Search by question, topic, or domain...">
           </div>
 
           <div class="filter-row">
             <label for="status-filter">Status</label>
             <select id="status-filter">
-              <option value="all">All statuses</option>
-              <option value="proposed">Proposed</option>
-              <option value="published">Published</option>
+              <option value="all">All questions</option>
               <option value="removed">Marked for removal</option>
             </select>
           </div>
@@ -95,7 +98,7 @@
           <div id="question-details" hidden>
             <div class="details-header">
               <div>
-                <p id="detail-status" class="status-badge">Proposed</p>
+                <p id="detail-status" class="status-badge" hidden></p>
                 <h2 id="detail-question-title">Question Details</h2>
               </div>
               <button id="edit-question-btn" type="button"
@@ -242,7 +245,7 @@
         <p id="form-message" class="message" role="status"></p>
 
         <div class="form-actions">
-          <button id="save-draft-btn" type="submit">Save as Proposed Draft</button>
+          <button id="save-draft-btn" type="submit">Add to Changeset</button>
           <button id="cancel-form-btn" type="button"
             class="secondary-button">Cancel</button>
         </div>

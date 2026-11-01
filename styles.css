@@ -344,16 +344,6 @@ textarea {
   font-weight: 700;
 }
 
-.status-badge.proposed {
-  background: var(--warning-bg);
-  color: var(--warning);
-}
-
-.status-badge.published {
-  background: #dbeafe;
-  color: #1d4ed8;
-}
-
 /* =========================
    Question Details
 ========================= */
@@ -683,7 +673,7 @@ textarea {
     color: #1f2937;
 }
 
-/* Proposed status badge */
+/* Status badge */
 .status-badge {
     color: #ffffff;
     background-color: #b45309;
@@ -744,6 +734,14 @@ textarea {
 
 
 /* ---------- Changeset panel ---------- */
+
+.changeset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
 
 .changeset-panel {
   margin: 20px 0;
@@ -848,16 +846,6 @@ textarea {
   border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
-}
-
-/* Proposed — burnt orange */
-.status-badge[data-status="proposed"] {
-  background-color: #b45309;
-}
-
-/* Published — blue */
-.status-badge[data-status="published"] {
-  background-color: #1d4ed8;
 }
 
 /* Removed — red */
