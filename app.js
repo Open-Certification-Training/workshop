@@ -18,6 +18,16 @@ let previousSelectedQuestion = null;
 /* ---------- Start the app ---------- */
 
 document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("[data-open-editor]").forEach(button => {
+    button.addEventListener("click", showEditor);
+  });
+  document.querySelectorAll("[data-placeholder]").forEach(button => {
+    button.addEventListener("click", () => showFeaturePlaceholder(button.dataset.placeholder));
+  });
+  document.querySelector("[data-show-landing]").addEventListener("click", showLanding);
+  document.querySelectorAll(".site-header a[href^='#'], .site-footer a[href^='#']")
+    .forEach(link => link.addEventListener("click", showLanding));
+
   document.getElementById("open-project-btn").addEventListener("click", openProject);
   document.getElementById("change-project-btn").addEventListener("click", resetProject);
 
@@ -35,6 +45,27 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("cancel-question-btn").addEventListener("click", cancelQuestionForm);
   document.getElementById("cancel-form-btn").addEventListener("click", cancelQuestionForm);
 });
+
+function showEditor() {
+  hideSection("landing-view");
+  showSection("editor-app");
+  clearMessage("feature-notice");
+  window.scrollTo(0, 0);
+}
+
+function showLanding() {
+  hideSection("editor-app");
+  showSection("landing-view");
+  clearMessage("feature-notice");
+}
+
+function showFeaturePlaceholder(feature) {
+  showMessage(
+    "feature-notice",
+    `${feature} is not available yet. User accounts are planned for a future Workshop phase.`
+  );
+  showSection("feature-notice");
+}
 
 /* ---------- Section and message helpers ---------- */
 
