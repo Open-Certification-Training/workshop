@@ -14,6 +14,7 @@ let folderList = [];
 let selectedQuestion = null;
 let editingQuestion = false;
 let previousSelectedQuestion = null;
+let credlyEntryCount = 1;
 
 /* ---------- Start the app ---------- */
 
@@ -21,12 +22,28 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-open-editor]").forEach(button => {
     button.addEventListener("click", showEditor);
   });
-  document.querySelectorAll("[data-placeholder]").forEach(button => {
-    button.addEventListener("click", () => showFeaturePlaceholder(button.dataset.placeholder));
-  });
   document.querySelector("[data-show-landing]").addEventListener("click", showLanding);
-  document.querySelectorAll(".site-header a[href^='#'], .site-footer a[href^='#']")
+  document.querySelectorAll(
+    ".site-header a[href^='#']:not([data-account-route]), .site-footer a[href^='#']"
+  )
     .forEach(link => link.addEventListener("click", showLanding));
+  window.addEventListener("hashchange", handleAccountNavigation);
+
+  document.getElementById("sign-in-form")
+    .addEventListener("submit", handleSignInPreviewSubmit);
+  document.getElementById("create-account-form")
+    .addEventListener("submit", handleCreateAccountPreviewSubmit);
+  document.getElementById("forgot-password-form")
+    .addEventListener("submit", handleForgotPasswordPreviewSubmit);
+
+  const createPassword = document.getElementById("create-password");
+  const confirmPassword = document.getElementById("confirm-password");
+  createPassword.addEventListener("input", validatePasswordConfirmation);
+  confirmPassword.addEventListener("input", validatePasswordConfirmation);
+
+  document.querySelectorAll(".credly-entry").forEach(bindCredlyEntry);
+  document.getElementById("add-credly-entry")
+    .addEventListener("click", addCredlyEntry);
 
   document.getElementById("open-project-btn").addEventListener("click", openProject);
   document.getElementById("change-project-btn").addEventListener("click", resetProject);
@@ -44,27 +61,165 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("question-form").addEventListener("submit", saveQuestion);
   document.getElementById("cancel-question-btn").addEventListener("click", cancelQuestionForm);
   document.getElementById("cancel-form-btn").addEventListener("click", cancelQuestionForm);
+
+  handleAccountNavigation();
 });
 
 function showEditor() {
+  clearAccountRouteHash();
   hideSection("landing-view");
+  hideSection("account-view");
   showSection("editor-app");
+  clearAccountForms();
   clearMessage("feature-notice");
+  document.title = "Question Authoring Tool | Workshop";
   window.scrollTo(0, 0);
 }
 
 function showLanding() {
+  clearAccountRouteHash();
   hideSection("editor-app");
+  hideSection("account-view");
   showSection("landing-view");
+  clearAccountForms();
   clearMessage("feature-notice");
+  document.title = "Workshop | Open Certification Training";
 }
 
-function showFeaturePlaceholder(feature) {
-  showMessage(
-    "feature-notice",
-    `${feature} is not available yet. User accounts are planned for a future Workshop phase.`
+function clearAccountRouteHash() {
+  const accountPages = ["sign-in", "create-account", "forgot-password"];
+  if (!accountPages.includes(window.location.hash.slice(1))) return;
+
+  window.history.replaceState(
+    null,
+    "",
+    `${window.location.pathname}${window.location.search}#home`
   );
-  showSection("feature-notice");
+}
+
+function handleAccountNavigation() {
+  const page = window.location.hash.slice(1);
+  const accountPages = ["sign-in", "create-account", "forgot-password"];
+
+  if (accountPages.includes(page)) {
+    showAccountPage(page);
+  } else if (!document.getElementById("account-view").hidden) {
+    showLanding();
+  }
+}
+
+function showAccountPage(page) {
+  hideSection("landing-view");
+  hideSection("editor-app");
+  showSection("account-view");
+  clearMessage("feature-notice");
+  clearAccountForms();
+
+  document.querySelectorAll("[data-account-page]").forEach(section => {
+    section.hidden = section.dataset.accountPage !== page;
+  });
+
+  const pageTitles = {
+    "sign-in": "Sign In",
+    "create-account": "Create Account",
+    "forgot-password": "Forgot Password"
+  };
+  document.title = `${pageTitles[page]} | Workshop`;
+  window.scrollTo(0, 0);
+}
+
+function clearAccountForms() {
+  const accountView = document.getElementById("account-view");
+  if (!accountView) return;
+
+  accountView.querySelectorAll("form").forEach(form => form.reset());
+  accountView.querySelectorAll(".account-notice").forEach(notice => {
+    notice.textContent = "";
+    notice.hidden = true;
+  });
+  clearCredlyNotices();
+
+  const confirmPassword = document.getElementById("confirm-password");
+  if (confirmPassword) confirmPassword.setCustomValidity("");
+}
+
+function bindCredlyEntry(entry) {
+  entry.querySelector(".credly-verify-button").addEventListener("click", () => {
+    const certification = entry.querySelector('[data-credly-field="certification"]');
+    const badgeUrl = entry.querySelector('[data-credly-field="badge-url"]');
+    if (!certification.reportValidity() || !badgeUrl.reportValidity()) return;
+
+    entry.querySelector(".credly-inline-notice").hidden = false;
+  });
+}
+
+function addCredlyEntry() {
+  const template = document.getElementById("credly-entry-template");
+  const entry = template.content.firstElementChild.cloneNode(true);
+  const index = ++credlyEntryCount;
+
+  entry.querySelectorAll("[data-credly-field]").forEach(input => {
+    const previousId = input.id;
+    input.id = `credly-${input.dataset.credlyField}-${index}`;
+    const label = entry.querySelector(`label[for="${previousId}"]`);
+    if (label) label.htmlFor = input.id;
+  });
+
+  document.getElementById("credly-entries").appendChild(entry);
+  bindCredlyEntry(entry);
+}
+
+function clearCredlyNotices() {
+  document.querySelectorAll(".credly-inline-notice").forEach(notice => {
+    notice.hidden = true;
+  });
+}
+
+function validatePasswordConfirmation() {
+  const password = document.getElementById("create-password").value;
+  const confirmation = document.getElementById("confirm-password");
+  confirmation.setCustomValidity(
+    confirmation.value && confirmation.value !== password
+      ? "Passwords do not match."
+      : ""
+  );
+}
+
+function handleSignInPreviewSubmit(event) {
+  event.preventDefault();
+  event.currentTarget.reset();
+  showMessage(
+    "sign-in-notice",
+    "Sign-in is not available yet. Your credentials were not sent or saved."
+  );
+  showSection("sign-in-notice");
+}
+
+function handleCreateAccountPreviewSubmit(event) {
+  event.preventDefault();
+  validatePasswordConfirmation();
+
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+
+  form.reset();
+  document.getElementById("confirm-password").setCustomValidity("");
+  clearCredlyNotices();
+  showMessage(
+    "create-account-notice",
+    "Account creation is not available yet. Your information was not sent or saved."
+  );
+  showSection("create-account-notice");
+}
+
+function handleForgotPasswordPreviewSubmit(event) {
+  event.preventDefault();
+  event.currentTarget.reset();
+  showMessage(
+    "forgot-password-notice",
+    "Password reset is not available yet. No reset email was sent."
+  );
+  showSection("forgot-password-notice");
 }
 
 /* ---------- Section and message helpers ---------- */

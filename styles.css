@@ -941,8 +941,11 @@ body {
 }
 
 .site-nav .nav-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 10px 17px;
-  border-color: var(--primary);
+  border: 1px solid var(--primary);
   border-radius: 8px;
   background: var(--primary);
   color: var(--workshop-deep);
@@ -1662,6 +1665,382 @@ body {
   .site-nav {
     grid-template-columns: repeat(2, minmax(max-content, 1fr));
     column-gap: 16px;
+  }
+}
+
+/* ---------- Account preview pages ---------- */
+
+.account-view {
+  min-height: calc(100vh - 64px);
+  background: var(--background);
+}
+
+.account-screen {
+  width: min(100%, 880px);
+  margin: 0 auto;
+  padding: 44px 24px 64px;
+}
+
+.account-home-link {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--workshop-teal);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.account-home-link:hover,
+.account-switch a:hover,
+.account-form-row > a:hover {
+  color: #34571c;
+  text-decoration: underline;
+}
+
+.account-card {
+  width: min(100%, 500px);
+  margin: 0 auto;
+  padding: 34px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.account-card-wide {
+  width: 100%;
+}
+
+.account-card > .eyebrow {
+  margin-bottom: 8px;
+}
+
+.account-card h1 {
+  margin-bottom: 8px;
+  color: var(--workshop-ink);
+  font-size: clamp(28px, 4vw, 36px);
+  letter-spacing: -0.05em;
+}
+
+.account-intro {
+  margin-bottom: 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.account-preview-note {
+  margin: 0 0 22px;
+  padding: 11px 13px;
+  border: 1px solid #c1d5e5;
+  border-radius: 8px;
+  background: var(--workshop-wash);
+  color: #314d67;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.account-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.account-field > label,
+.account-choice-set legend {
+  color: var(--workshop-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.account-field-help,
+.account-section-help {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.account-form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.account-form-row > a,
+.account-switch a {
+  color: var(--workshop-teal);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.account-inline-choice,
+.account-choice {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.account-inline-choice input,
+.account-choice input {
+  width: auto;
+  flex: 0 0 auto;
+  margin: 3px 0 0;
+  accent-color: var(--workshop-teal);
+}
+
+.account-submit {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 3px;
+  border-radius: 8px;
+}
+
+.account-switch {
+  margin: 22px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.account-notice {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #c1d5e5;
+  border-radius: 8px;
+  background: var(--workshop-wash);
+  color: #314d67;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.account-form-section {
+  margin-top: 8px;
+  padding-top: 21px;
+  border-top: 1px solid var(--border);
+}
+
+.account-form-section h2 {
+  margin-bottom: 5px;
+  color: var(--workshop-ink);
+  font-size: 17px;
+}
+
+.account-section-help {
+  margin-bottom: 16px;
+}
+
+.account-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.account-choice-set {
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.account-choice-set legend {
+  margin-bottom: 10px;
+}
+
+.credly-verification {
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #f7fbff;
+}
+
+.credly-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.credly-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #284761;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+.credly-mark {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 50%;
+  background: #284761;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.credly-requirement-tag {
+  padding: 4px 8px;
+  border-radius: 20px;
+  background: #e5f1fa;
+  color: #314d67;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.credly-verification h3 {
+  margin: 0 0 6px;
+  color: var(--workshop-ink);
+  font-size: 16px;
+}
+
+.credly-description {
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.credly-entry {
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.credly-entry + .credly-entry {
+  margin-top: 12px;
+}
+
+.credly-entry-fields {
+  gap: 12px;
+}
+
+.credly-verify-button {
+  margin-top: 12px;
+}
+
+.credly-status {
+  margin-top: 14px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+.credly-status-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #435367;
+  font-size: 12px;
+}
+
+.credly-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8692a0;
+}
+
+.credly-status-help {
+  margin: 5px 0 0 16px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.credly-inline-notice {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #c1d5e5;
+  border-radius: 8px;
+  background: var(--workshop-wash);
+  color: #314d67;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.credly-add-button {
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.account-checklist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.account-choice {
+  min-height: 42px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fbfcfe;
+}
+
+.account-choice input {
+  margin-top: 0;
+}
+
+.account-radio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account-radio-row .account-choice {
+  flex: 1 1 140px;
+}
+
+.account-interest-choice {
+  width: 100%;
+  background: var(--workshop-wash);
+}
+
+.account-form > .account-form-section + .account-submit {
+  margin-top: 2px;
+}
+
+@media (max-width: 650px) {
+  .account-view {
+    min-height: calc(100vh - 64px);
+  }
+
+  .account-screen {
+    padding: 28px 16px 44px;
+  }
+
+  .account-card {
+    padding: 26px 20px;
+  }
+
+  .account-fields-grid,
+  .account-checklist {
+    grid-template-columns: 1fr;
+  }
+
+  .account-radio-row {
+    flex-direction: column;
   }
 }
 
