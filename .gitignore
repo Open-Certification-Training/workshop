@@ -1,15 +1,10 @@
-# Dependencies
 node_modules/
-
-# Environment variables and secrets
+.next/
+.workshop/
 .env
-.env.*
-
-# Allow an example configuration file
-!.env.example
-
-# macOS files
-.DS_Store
-
-# Logs
-npm-debug.log*
+.env.local
+*.tsbuildinfo
+.next-e2e/
+test-results/
+playwright-report/
+ci-kubeconfig.yaml

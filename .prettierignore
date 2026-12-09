@@ -1,0 +1,16 @@
+# Build and test outputs
+.next/
+.next-e2e/
+.workshop/
+node_modules/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+
+# Generated or app-formatted files
+package-lock.json
+# Bank JSON is formatted by the app's own formatter (lib/bank/format.ts).
+data/pilot/
+# Copied verbatim into the seed bank by scripts/init-local.ts.
+data/schema.json

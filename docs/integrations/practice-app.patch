@@ -1,0 +1,59 @@
+--- a/src/lib/content/github.ts
++++ b/src/lib/content/github.ts
+@@ -12,6 +12,7 @@
+ const text = z.string().trim().min(1);
+ const indexes = z.union([z.number().int().nonnegative(), z.array(z.number().int().nonnegative()).min(1)]);
+ const SourceQuestionSchema = z.object({
++  id: z.uuid().optional(),
+   questionType: z.enum(["multiple-choice", "true-false"]).optional(),
+   questionText: text,
+   answerOptions: z.array(text).min(2),
+@@ -66,7 +67,7 @@
+   return result.data.map((question, index) => {
+     const correct = Array.isArray(question.correctAnswers) ? question.correctAnswers : [question.correctAnswers];
+     return {
+-      id: `${path}#${index}`,
++      id: question.id ?? `${path}#${index}`,
+       ...location,
+       kind: correct.length === 1 ? "single-choice" as const : "multiple-choice" as const,
+       prompt: question.questionText,
+--- a/src/features/practice/components/question-view.tsx
++++ b/src/features/practice/components/question-view.tsx
+@@ -44,6 +44,9 @@
+   }
+   const id = session.questionIds[session.currentIndex];
+   const question = pack.questions.find(question => question.id === id)!;
++  const workshop = process.env.NEXT_PUBLIC_QUESTION_WORKSHOP_URL?.replace(/\/$/, "");
++  const contributorUrl = workshop && /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(id) && !question.generation
++    ? `${workshop}/questions/${id}` : undefined;
+   const options = session.optionOrder[id].map(id => question.options.find(option => option.id === id)!);
+   const selected = session.responses[id] ?? [];
+   const checked = session.mode === "practice" && session.checkedQuestionIds.includes(id);
+@@ -84,6 +87,7 @@
+     <div key={id} ref={questionContent} className="question-content">
+       <h1 className="question-prompt" id="question-prompt" tabIndex={-1}>{question.prompt}</h1>
+       <QuestionMeta question={question} />
++      {contributorUrl && <a href={contributorUrl}>Discuss or improve this question</a>}
+       <fieldset className="answer-options" aria-describedby="question-prompt">
+         <legend>{question.kind === "multiple-choice" ? "Choose all correct answers." : "Choose one answer."}</legend>
+         {options.map(option => {
+--- a/.env.example
++++ b/.env.example
+@@ -4,3 +4,6 @@
+ # Public endpoint URL only. Never put an API key in NEXT_PUBLIC_*.
+ NEXT_PUBLIC_GENERATION_URL=/api/generation
+ NEXT_PUBLIC_CONTENT_API_URL=/api/content
++
++# Public origin of the contributor app, once deployed.
++NEXT_PUBLIC_QUESTION_WORKSHOP_URL=
+--- a/README.md
++++ b/README.md
+@@ -51,7 +51,7 @@
+ 
+ Despite the historical variable name, this adapter expects the repository URL. The browser requests `/api/content/network-plus-n10-009`; the server resolves `main` to an immutable commit, discovers `N10-009/en/` JSON files, and fetches them from `raw.githubusercontent.com`. The server caches the current revision and validated packs for **one hour**, shared by all visitors and question-generation requests. Concurrent misses share one fetch. The next request after expiry refreshes the entry; an unchanged revision also reloads its pack when that pack's TTL expires. No question content is embedded in the application image, and publishing repository changes does not require redeploying the app.
+ 
+-The adapter follows the repository's existing schema: question arrays with `questionText`, `answerOptions`, zero-based `correctAnswers`, optional `questionType`, and optional `explanation`. Single-answer, multiple-answer, and true/false questions are normalized into the practice engine's model. File paths provide domain and objective IDs/titles; a file path and array position identify each question within its revision. New completed attempts retain domain metadata alongside topic results. Missing explanations are omitted. Practice marks the correct options directly in the answer list and only shows feedback text when an actual explanation exists.
++The adapter follows the repository's existing schema: question arrays with `questionText`, `answerOptions`, zero-based `correctAnswers`, optional `questionType`, and optional `explanation`. Single-answer, multiple-answer, and true/false questions are normalized into the practice engine's model. File paths provide domain and objective IDs/titles; questions with a permanent UUID use that ID. Older revisions retain file-path and array-position IDs. Set `NEXT_PUBLIC_QUESTION_WORKSHOP_URL` before building to link published UUID questions to their contributor pages. New completed attempts retain domain metadata alongside topic results. Missing explanations are omitted. Practice marks the correct options directly in the answer list and only shows feedback text when an actual explanation exists.
+ 
+ Question banks, scopes, and teaching notes can share an objective folder and use any `.json` filename. The practice loader recognizes question arrays by their contents. It skips Schema.org `LearningResource` objects containing `hasPart` or `mentions` when building the question pack.
+ 

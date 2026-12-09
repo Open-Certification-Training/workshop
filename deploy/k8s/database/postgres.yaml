@@ -1,0 +1,48 @@
+# CloudNativePG cluster for accounts, drafts, comments, reviews and the job queue.
+# CNPG creates the `workshop-db-app` secret; its `uri` key is the DATABASE_URL.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: workshop-db
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-202611201711-minimal-trixie@sha256:adbca2b66065de28e2c74e17c337dd50480810ff425fbe1b00c33ad4622c092b
+  enablePDB: true
+  enableSuperuserAccess: false
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+  bootstrap:
+    initdb:
+      database: workshop
+      owner: workshop
+      dataChecksums: true
+  storage:
+    size: 10Gi
+    storageClass: vultr-block-storage-retain
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  backup:
+    target: prefer-standby
+    volumeSnapshot:
+      className: vultr-block-storage
+      online: false
+      snapshotOwnerReference: backup
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: workshop-db-daily
+spec:
+  # Six-field cron (seconds first): 07:15 UTC every day.
+  schedule: "0 15 7 * * *"
+  cluster:
+    name: workshop-db
+  method: volumeSnapshot
+  backupOwnerReference: self
+  immediate: true

@@ -1,0 +1,10 @@
+# Merge into the shared gateway Caddyfile (crafty-staging/gateway), next to the
+# certprep.org and app.certprep.org blocks, and validate before a rolling update.
+workshop.certprep.org {
+    tls {
+        issuer acme {
+            dir https://acme-v02.api.letsencrypt.org/directory
+        }
+    }
+    reverse_proxy workshop-web.certprep.svc.cluster.local:80
+}

@@ -1,0 +1,111 @@
+name: question-workshop
+
+x-app: &app
+  image: question-workshop-dev:local
+  pull_policy: never
+  init: true
+  environment: &app-env
+    NODE_ENV: development
+    WORKSHOP_LOCAL: "1"
+    APP_URL: http://127.0.0.1:${WORKSHOP_PORT:-3101}
+    DATABASE_URL: postgres://workshop:local-workshop@db:5432/workshop
+    MAINTAINER_EMAILS: maintainer@example.test
+    LOCAL_BANK: /var/lib/workshop/origin.git
+    BANK_CACHE: /var/lib/workshop/worker-bank
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: workshop
+      POSTGRES_PASSWORD: local-workshop
+      POSTGRES_DB: workshop
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "pg_isready",
+          "-h",
+          "127.0.0.1",
+          "-U",
+          "workshop",
+          "-d",
+          "workshop",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  setup:
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - bank-data:/var/lib/workshop
+    command: ["node", "--import", "tsx", "scripts/init-local.ts"]
+
+  web:
+    <<: *app
+    environment:
+      <<: *app-env
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${WORKSHOP_PORT:-3101}:3000"
+    volumes:
+      - bank-data:/var/lib/workshop:ro
+      - ./app:/app/app:ro
+      - ./lib:/app/lib:ro
+      - ./public:/app/public:ro
+    command:
+      - sh
+      - -ec
+      - |
+        . /var/lib/workshop/auth.env
+        export BETTER_AUTH_SECRET
+        exec node node_modules/next/dist/bin/next dev --hostname 0.0.0.0 --port 3000
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+
+  worker:
+    <<: *app
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    volumes:
+      - bank-data:/var/lib/workshop
+      - ./lib:/app/lib:ro
+      - ./scripts:/app/scripts:ro
+      - ./worker:/app/worker:ro
+    command:
+      [
+        "node",
+        "--watch",
+        "--env-file=/var/lib/workshop/auth.env",
+        "--import",
+        "tsx",
+        "worker/index.ts",
+      ]
+
+volumes:
+  postgres-data:
+  bank-data:

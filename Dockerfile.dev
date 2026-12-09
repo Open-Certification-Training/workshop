@@ -1,0 +1,13 @@
+FROM node:22-bookworm-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+RUN mkdir -p /var/lib/workshop && chown node:node /app /var/lib/workshop
+USER node
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --include=dev --no-audit --no-fund
+COPY --chown=node:node . .
+ENV NEXT_TELEMETRY_DISABLED=1
