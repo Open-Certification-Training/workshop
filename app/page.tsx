@@ -71,9 +71,7 @@ export default async function Home() {
         <div className="cta">
           <h1>Help the next generation of IT professionals get certified</h1>
           <p>
-            Every question you write, correct, or discuss becomes free practice
-            material for people studying for their certification. Share what you
-            know.
+           Contribute questions or review proposals for datasets in the <i>Open Certification Training Project</i>. 
           </p>
           <div className="actions">
             <Link className="btn btn-light" href="/editor">

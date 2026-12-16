@@ -8,3 +8,8 @@ node_modules/
 test-results/
 playwright-report/
 ci-kubeconfig.yaml
+/deploy/
+/.claude/
+/.github/
+/data/pilot/
+/docs/integrations/*.patch

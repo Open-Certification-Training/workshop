@@ -39,19 +39,23 @@ try {
     const staging = await mkdtemp(join(state, "seed-"));
     try {
       const seed = join(staging, "checkout");
-      await cp("data/pilot", seed, { recursive: true });
+      const hasPilot = existsSync("data/pilot");
+      await mkdir(seed);
+      if (hasPilot) await cp("data/pilot", seed, { recursive: true });
       await cp("data/schema.json", join(seed, "schema.json"));
       await git(seed, "init", "-b", "main");
       await git(seed, "add", ".");
-      await git(seed, "commit", "-m", "Import Network+ troubleshooting pilot");
-      await migrateBank(seed);
-      await git(seed, "add", ".");
-      await git(
-        seed,
-        "commit",
-        "-m",
-        "Give every pilot question a permanent ID",
-      );
+      await git(seed, "commit", "-m", "Initialize local question bank");
+      if (hasPilot) {
+        await migrateBank(seed);
+        await git(seed, "add", ".");
+        await git(
+          seed,
+          "commit",
+          "-m",
+          "Give every pilot question a permanent ID",
+        );
+      }
       const bare = join(staging, "origin.git");
       await git(staging, "clone", "--bare", "--no-local", seed, bare);
       await rename(bare, origin);
